@@ -1,6 +1,7 @@
 import express from "express"
 import cors from "cors"
 import cookieParser from "cookie-parser"
+import rateLimit from "express-rate-limit"
 
 const app=express()
 
@@ -12,20 +13,28 @@ app.use(cookieParser())
 app.use(express.json({limit:"16kb"}))
 app.use(express.urlencoded({extended:true}))
 app.use(express.static("public"))
+const exploreLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 60
+});
+
+app.use("/playlist/explore", exploreLimiter);
 
 
 
 import userRouter from './routes/user.routes.js'
-import courseRouter from "./routes/course.routes.js"
-import lessonRouter from "./routes/lessons.routes.js"
-import progressRouter from "./routes/progress.routes.js"
+import playlistRouter from "./routes/playlist.routes.js"
+import videoRouter from "./routes/video.routes.js"
+import videoProgressRouter from "./routes/progress.routes.js"
+//import progressRouter from "./routes/progress.routes.js"
 
 
 
 app.use("/api/v2/users",userRouter)
-app.use("/api/v2/courses",courseRouter)
-app.use("/api/v2/lessons",lessonRouter)
-app.use("/api/v2",progressRouter)
+app.use("/api/v2/playlists",playlistRouter)
+app.use("/api/v2/video",videoRouter)
+app.use("/api/v2/progress",videoProgressRouter)
+//app.use("/api/v2",progressRouter)
 
 
 export {app}

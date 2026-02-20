@@ -1,14 +1,27 @@
+
 import { Router } from "express";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
-import { completeLesson, getLearningTimeline, updateLessonTime } from "../controllers/progress.controller.js";
-import { getCourseAnalytics,getCreatorAnalytics } from "../controllers/analytics.contoller.js";
+import { updateVideoProgress,getVideoProgress,getPlaylistProgress,markVideoCompleted } from "../controllers/progress.controller.js";
+import { setPlaylistGoal,getGoalStatus,getStreak,getProgressChart } from "../controllers/goal.controller.js";
+
 
 const router=Router();
-router.post("/:courseId/:lessonId/time",verifyJWT,updateLessonTime)
-//router.get("/progress/:courseId/status",verifyJWT,completeLesson)
-router.get("/progress/:courseId/analytics",verifyJWT,getCourseAnalytics)
-router.get("/progress/:courseId/timeline",verifyJWT,getLearningTimeline);
-router.get("/progress/creator/:courseId/analytics",verifyJWT,getCreatorAnalytics);
+router.patch("/:playlistId/videos/:videoId",verifyJWT,updateVideoProgress);
+router.get("/:playlistId/videos/:videoId",verifyJWT,getVideoProgress);
+router.get(
+  "/:playlistId",verifyJWT,
+  getPlaylistProgress
+);
+router.patch(
+  "/:playlistId/videos/:videoId/complete",
+  verifyJWT,
+  markVideoCompleted
+);
+router.post("/:playlistId/goal",verifyJWT, setPlaylistGoal);
+router.get("/:playlistId/goal",verifyJWT, getGoalStatus);
+router.get("/:playlistId/streak",verifyJWT, getStreak);
+router.get("/:playlistId/chart",verifyJWT, getProgressChart);
+
 
 
 export default router;
