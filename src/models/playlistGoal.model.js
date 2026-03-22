@@ -13,11 +13,11 @@ const playlistGoalSchema = new mongoose.Schema({
   },
   goalType: {
     type: String,
-    enum: ["days", "daily_hours"],
+    enum: ["days", "daily_minutes","target_date"],
     required: true
   },
   targetDays: Number,
-  dailyTargetHours: Number,
+  dailyTargetMinutes: Number,
 
   startDate: {
     type: Date,

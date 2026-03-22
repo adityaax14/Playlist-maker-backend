@@ -146,37 +146,65 @@ export const markVideoCompleted = asyncHandler(async (req, res) => {
   const { playlistId, videoId } = req.params;
   const userId = req.user._id;
 
+  const video = await PlaylistVideo.findById(videoId);
+  if (!video) throw new ApiError(404, "Video not found");
+
   let progress = await VideoProgress.findOne({
     user: userId,
     playlist: playlistId,
     video: videoId
   });
 
+  const todayStr = new Date().toISOString().split("T")[0];
+
   if (!progress) {
+    // FIRST TIME → mark completed directly
     progress = await VideoProgress.create({
       user: userId,
-      playlist: playlistId
-      ,
+      playlist: playlistId,
       video: videoId,
-      watchedSeconds: 1, // mark as started
-      completed: false
+      watchedSeconds: video.duration,
+      completed: true
     });
+
+    // ✅ ADD TO DAILY WATCH
+    await DailyWatch.findOneAndUpdate(
+      { user: userId, playlist: playlistId, date: todayStr },
+      { $inc: { secondsWatched: video.duration } },
+      { upsert: true }
+    );
   } else {
+    const wasCompleted = progress.completed;
+
     // toggle
     progress.completed = !progress.completed;
 
-    // if toggled back to in-progress
-    if (!progress.completed && progress.watchedSeconds === 0) {
-      progress.watchedSeconds = 1;
-    }
-  }
+    if (progress.completed) {
+      // ✅ MARK COMPLETE → add full duration
+      progress.watchedSeconds = video.duration;
 
-  await progress.save();
+      await DailyWatch.findOneAndUpdate(
+        { user: userId, playlist: playlistId, date: todayStr },
+        { $inc: { secondsWatched: video.duration } },
+        { upsert: true }
+      );
+    } else {
+      // ❌ UNMARK → remove duration
+      progress.watchedSeconds = 0;
+
+      await DailyWatch.findOneAndUpdate(
+        { user: userId, playlist: playlistId, date: todayStr },
+        { $inc: { secondsWatched: -video.duration } }
+      );
+    }
+
+    await progress.save();
+  }
 
   return res.status(200).json(
     new ApiResponse(
       200,
-      progress,
+      { completed: progress.completed },
       progress.completed
         ? "Video marked completed"
         : "Video marked in progress"

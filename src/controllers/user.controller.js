@@ -5,6 +5,10 @@ import {uploadOnCloudinary} from "../utils/cloudnary.js"
 import { ApiResponse } from "../utils/ApiResponse.js"
 import jwt from "jsonwebtoken"
 import mongoose from "mongoose"
+import crypto from "crypto";
+import { sendEmail } from "../utils/sendEmail.js"
+
+
 
 const generateAccessAndRefereshTokens= async(userId)=>{
     try{
@@ -128,7 +132,8 @@ export const refereshAccessToken=asyncHandler(async(req,res)=>{
 
    const options={
         httpOnly:true,
-        secure:true
+        secure:false,
+        sameSite: "lax"
 
       }
 
@@ -147,3 +152,140 @@ export const getCurrentUser= asyncHandler(async(req,res)=>{
     return res.status(200).json(new ApiResponse(200,req.user,"current user fetched sucessfully"))
   })
   
+  export const forgotPassword= asyncHandler(async(req,res)=>{
+    const {email}= req.body;
+
+    const user= await User.findOne({email});
+      if (!user) {
+    throw new ApiError(404, "User not found");
+  }
+
+   const resetToken = user.generatePasswordResetToken();
+  await user.save({ validateBeforeSave: false });
+
+  const resetURL=  `${process.env.CLIENT_URL}/reset-password/${resetToken}`;
+   return res.status(200).json(
+    new ApiResponse(200, {}, "Reset link sent to email")
+  );
+  });
+
+  export const resetPassword= asyncHandler(async(req,res)=>{
+    const {token}= req.params;
+    const {password}= req.body;
+     const hashedToken = crypto
+    .createHash("sha256")
+    .update(token)
+    .digest("hex");
+
+    const user = await User.findOne({
+    passwordResetToken: hashedToken,
+    passwordResetExpiry: { $gt: Date.now() }
+  });
+
+  if (!user) {
+    throw new ApiError(400, "Token expired or invalid");
+  }
+
+  user.password = password;
+  user.passwordResetToken = undefined;
+  user.passwordResetExpiry = undefined;
+
+  await user.save();
+
+  return res.status(200).json(
+    new ApiResponse(200, {}, "Password reset successful")
+  );
+   
+  });
+
+  
+
+const generateOTP = () => {
+  return Math.floor(100000 + Math.random() * 900000).toString();
+};
+
+export const sendResetOTP = asyncHandler(async (req, res) => {
+  const { email } = req.body;
+
+  const user = await User.findOne({ email });
+
+  // Prevent email enumeration
+  if (!user) {
+    return res.status(200).json(
+      new ApiResponse(200, {}, "If account exists, OTP sent")
+    );
+  }
+
+  const otp = generateOTP();
+
+  const hashedOTP = crypto
+    .createHash("sha256")
+    .update(otp)
+    .digest("hex");
+
+  user.otpCode = hashedOTP;
+  user.otpExpiry = Date.now() + 10 * 60 * 1000; // 10 min
+  user.otpAttempts = 0;
+
+  await user.save({ validateBeforeSave: false });
+
+  const message = `
+    <h2>Password Reset OTP</h2>
+    <p>Your LearnQ OTP is:</p>
+    <h1 style="letter-spacing:5px;">${otp}</h1>
+    <p>This code expires in 10 minutes.</p>
+  `;
+
+  await sendEmail({
+    email: user.email,
+    subject: "LearnQ Password Reset OTP",
+    message
+  });
+
+  return res.status(200).json(
+    new ApiResponse(200, {}, "OTP sent successfully")
+  );
+});
+
+export const verifyOTPAndResetPassword = asyncHandler(async (req, res) => {
+  const { email, otp, password } = req.body;
+
+  const user = await User.findOne({ email });
+
+  if (!user) {
+    throw new ApiError(400, "Invalid OTP or expired");
+  }
+
+  if (user.otpAttempts >= 5) {
+    throw new ApiError(400, "Too many attempts. Request new OTP.");
+  }
+
+  const hashedOTP = crypto
+    .createHash("sha256")
+    .update(otp)
+    .digest("hex");
+
+  if (
+    user.otpCode !== hashedOTP ||
+    user.otpExpiry < Date.now()
+  ) {
+    user.otpAttempts += 1;
+    await user.save({ validateBeforeSave: false });
+    throw new ApiError(400, "Invalid OTP or expired");
+  }
+
+  if (password.length < 6) {
+    throw new ApiError(400, "Password must be at least 6 characters");
+  }
+
+  user.password = password;
+  user.otpCode = undefined;
+  user.otpExpiry = undefined;
+  user.otpAttempts = 0;
+
+  await user.save();
+
+  return res.status(200).json(
+    new ApiResponse(200, {}, "Password reset successful")
+  );
+});
