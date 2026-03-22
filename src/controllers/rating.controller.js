@@ -7,75 +7,75 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { PlaylistVideo } from "../models/video.model.js";
 import { PlaylistRating } from "../models/playlistRating.model.js";
 
-export const ratePlaylist= asyncHandler(async(req,res)=>{
-   const {playlistId}= req.params;
-   const {rating,review}= req.body;
-   if(rating<1 || rating>5){
-    throw new ApiError(400, "Rating must be between 1 and 5");
+export const ratePlaylist = asyncHandler(async (req, res) => {
+  const { playlistId } = req.params;
+  const { rating } = req.body;
+  const userId = req.user._id;
 
-   }
-   await PlaylistRating.findOneAndUpdate(
-    {user:req.user._id, playlist:playlistId},
-    {rating,review},
-    {upsert:true, new :true}
-   );
-   const ratings = await PlaylistRating.aggregate([
-  { $match: { playlist: new mongoose.Types.ObjectId(playlistId) } },
-  {
-    $group: {
-      _id: null,
-      avg: { $avg: "$rating" },
-      count: { $sum: 1 }
-    }
-  }
-]);
-  await Playlist.findByIdAndUpdate(playlistId,{
-    averageRating: ratings[0]?.avg || 0,
-    ratingsCount: ratings[0].count || 0
+  let existing = await PlaylistRating.findOne({
+    user: userId,
+    playlist: playlistId
   });
 
-  return res.json(new ApiResponse(200, null, "Rting submitted sucessfully"));
+  if (existing) {
+    existing.rating = rating;
+    await existing.save();
+  } else {
+    await PlaylistRating.create({
+      user: userId,
+      playlist: playlistId,
+      rating
+    });
+  }
+
+  await updatePlaylistRating(playlistId);
+
+  res.json(new ApiResponse(200, null, "Rated"));
+});
+
+
+export const deleteRating = asyncHandler(async (req, res) => {
+  const { playlistId } = req.params;
+  const userId = req.user._id;
+
+  await PlaylistRating.findOneAndDelete({
+    user: userId,
+    playlist: playlistId
+  });
+
+  await updatePlaylistRating(playlistId);
+
+  res.json(new ApiResponse(200, null, "Rating removed"));
 });
 
 export const getPlaylistReviews = asyncHandler(async (req, res) => {
   const { playlistId } = req.params;
 
-  const reviews = await PlaylistRating.find({
+  const ratings = await PlaylistRating.find({
     playlist: playlistId
-  })
-    .populate("user", "username")
-    .sort({ createdAt: -1 });
+  }).populate("user", "username");
 
-  return res.json(
-    new ApiResponse(200, reviews)
-  );
+  res.json(new ApiResponse(200, ratings));
 });
 
-export const deleteRating= asyncHandler(async(req,res)=>{
-   const {playlistId}=req.params;
-   await PlaylistRating.deleteOne({
-    user:req.user_id,
-    playlist:playlistId
-   });
-   const stats= await PlaylistRating.aggregate([
-    { $match: {playlist: new mongoose.Types.ObjectId(playlistId)}},
+const updatePlaylistRating = async (playlistId) => {
+  const stats = await PlaylistRating.aggregate([
     {
-      $group:{
-        _id:null,
-        avg:{$avg :"$rating"},
-        count: {$sum:1}
+      $match: {
+        playlist: new mongoose.Types.ObjectId(playlistId)
+      }
+    },
+    {
+      $group: {
+        _id: "$playlist",
+        avgRating: { $avg: "$rating" },
+        count: { $sum: 1 }
       }
     }
-  
-   ]);
+  ]);
 
-   await Playlist.findByIdAndUpdate(playlistId,
-    {
-      averageRating:stats[0].avg || 0,
-      ratingsCount: stats[0]?.count || 0
-    }
-   );
-   return res.json(
-    new ApiResponse(200,null,"Rating removed")
-   );
-});
+  await Playlist.findByIdAndUpdate(playlistId, {
+    averageRating: stats[0]?.avgRating || 0,
+    ratingsCount: stats[0]?.count || 0
+  });
+};

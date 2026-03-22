@@ -26,6 +26,7 @@ import userRouter from './routes/user.routes.js'
 import playlistRouter from "./routes/playlist.routes.js"
 import videoRouter from "./routes/video.routes.js"
 import videoProgressRouter from "./routes/progress.routes.js"
+import searchRouter from "./routes/search.routes.js"
 //import progressRouter from "./routes/progress.routes.js"
 
 
@@ -35,6 +36,6 @@ app.use("/api/v2/playlists",playlistRouter)
 app.use("/api/v2/video",videoRouter)
 app.use("/api/v2/progress",videoProgressRouter)
 //app.use("/api/v2",progressRouter)
-
+app.use("/api/v2/search",searchRouter)
 
 export {app}

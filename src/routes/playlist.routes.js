@@ -7,7 +7,7 @@ import { deleteVideoFromPlaylist,addVideoToPlaylist,getVideoById} from "../contr
 import { deleteRating, getPlaylistReviews, ratePlaylist } from "../controllers/rating.controller.js";
 import { getNote,saveNote } from "../controllers/note.controller.js";
 import { getGoalStatus, setPlaylistGoal } from "../controllers/goal.controller.js";
-
+import { savePlaylist,removeSavedPlaylist,getSavedPlaylists } from "../controllers/savePlaylist.controller.js";
 
 const router=Router();
 
@@ -22,6 +22,10 @@ router.get("/explore", explorePlaylists);
 router.get("/discover/trending", getTrendingPlaylists);
 router.get("/discover/top-rated", getTopRatedPlaylists);
 router.get("/discover/new", getNewestPlaylists);
+
+router.post("/saved/:playlistId", verifyJWT, savePlaylist);
+router.delete("/saved/:playlistId", verifyJWT, removeSavedPlaylist);
+router.get("/saved", verifyJWT, getSavedPlaylists);
 
 /* ---------- DYNAMIC ROUTES AFTER ---------- */
 router.get("/:playlistId", getPlaylistById);
@@ -40,8 +44,9 @@ router.post(
 
 
 
+
 router.post("/:playlistId/ratings", verifyJWT, ratePlaylist);
-router.get("/:playlistId/reviews", verifyJWT, getPlaylistReviews);
+
 router.delete("/:playlistId/rate", verifyJWT, deleteRating);
 router.delete("/:playlistId/videos/:videoId", verifyJWT, deleteVideoFromPlaylist);
 

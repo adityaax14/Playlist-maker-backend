@@ -16,11 +16,8 @@ const playlistRatingSchema=new mongoose.Schema({
     min:1,
     max:5,
     required:true
-  },
-  review:{
-    type:String,
-    maxlength:500
   }
+ 
 },{timestamps:true});
 
 playlistRatingSchema.index({ user: 1, playlist: 1 }, { unique: true });
