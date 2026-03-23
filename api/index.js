@@ -3,8 +3,10 @@
 import dotenv from "dotenv";
 dotenv.config();
 import mongoose from "mongoose";
-import { app } from "./app.js";
-// NO cors import here
+import { app } from "../src/app.js"; // ← was ./app.js, must be ../src/app.js
+
+
+
 
 (async () => {
   try {
@@ -14,3 +16,5 @@ import { app } from "./app.js";
     console.error(err);
   }
 })();
+
+export default app; // ← export default, not app.listen()
