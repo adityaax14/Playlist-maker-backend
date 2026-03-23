@@ -6,17 +6,35 @@ import rateLimit from "express-rate-limit";
 const app = express();
 
 /* ---------------- CORS ---------------- */
+const allowedOrigins = [
+  "http://localhost:5173",
+  "https://playlist-maker-frontend-new.vercel.app"
+];
 
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
 
-app.use(
-  cors({
-    origin: [
-      "http://localhost:5173",
-      "https://playlist-maker-frontend-new.vercel.app"
-    ],
-    credentials: true,
-  })
-);
+  if (allowedOrigins.includes(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+  }
+
+  res.setHeader("Access-Control-Allow-Credentials", "true");
+  res.setHeader(
+    "Access-Control-Allow-Methods",
+    "GET,POST,PUT,DELETE,OPTIONS"
+  );
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    "Content-Type,Authorization"
+  );
+
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(200);
+  }
+
+  next();
+});
+
 /* ---------------- Middlewares ---------------- */
 app.use(cookieParser());
 app.use(express.json({ limit: "16kb" }));
