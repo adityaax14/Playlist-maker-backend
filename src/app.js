@@ -7,7 +7,10 @@ const app = express();
 
 /* ---------------- CORS ---------------- */
 app.use(cors({
-  origin: true,
+  origin: [
+    "http://localhost:5173",
+    "https://https://playlist-maker-frontend-new.vercel.app"
+  ],
   credentials: true
 }));
 
