@@ -5,7 +5,7 @@ import rateLimit from "express-rate-limit";
 
 const app = express();
 
-/* ---------------- CORS ---------------- */
+/* ---------------- CORS — MUST BE FIRST ---------------- */
 const allowedOrigins = [
   "http://localhost:5173",
   "https://playlist-maker-frontend-new.vercel.app"
@@ -19,14 +19,12 @@ app.use((req, res, next) => {
   }
 
   res.setHeader("Access-Control-Allow-Credentials", "true");
-  res.setHeader(
-    "Access-Control-Allow-Methods",
-    "GET,POST,PUT,DELETE,OPTIONS"
-  );
-  res.setHeader("Access-Control-Allow-Headers", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
+  // Return 204 for preflight requests immediately
   if (req.method === "OPTIONS") {
-    return res.sendStatus(200);
+    return res.sendStatus(204);
   }
 
   next();
@@ -47,16 +45,16 @@ const exploreLimiter = rateLimit({
 app.use("/api/v2/playlists/explore", exploreLimiter);
 
 /* ---------------- Routes ---------------- */
-import userRouter from "./routes/user.routes.js";
-import playlistRouter from "./routes/playlist.routes.js";
-import videoRouter from "./routes/video.routes.js";
+import userRouter         from "./routes/user.routes.js";
+import playlistRouter     from "./routes/playlist.routes.js";
+import videoRouter        from "./routes/video.routes.js";
 import videoProgressRouter from "./routes/progress.routes.js";
-import searchRouter from "./routes/search.routes.js";
+import searchRouter       from "./routes/search.routes.js";
 
-app.use("/api/v2/users", userRouter);
+app.use("/api/v2/users",    userRouter);
 app.use("/api/v2/playlists", playlistRouter);
-app.use("/api/v2/video", videoRouter);
+app.use("/api/v2/video",    videoRouter);
 app.use("/api/v2/progress", videoProgressRouter);
-app.use("/api/v2/search", searchRouter);
+app.use("/api/v2/search",   searchRouter);
 
 export { app };
