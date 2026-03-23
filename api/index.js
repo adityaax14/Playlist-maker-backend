@@ -1,17 +1,16 @@
+
+// index.js — final clean version
+import dotenv from "dotenv";
+dotenv.config();
 import mongoose from "mongoose";
-import { app } from "../src/app.js";
+import { app } from "./app.js";
+// NO cors import here
 
-let isConnected = false;
-
-async function connectDB() {
-  if (isConnected) return;
-
-  await mongoose.connect(process.env.MONGODB_URI);
-
-  isConnected = true;
-}
-
-export default async function handler(req, res) {
-  await connectDB();
-  return app(req, res);
-}
+(async () => {
+  try {
+    await mongoose.connect(process.env.MONGODB_URI);
+    app.listen(process.env.PORT, () => console.log("Server running"));
+  } catch (err) {
+    console.error(err);
+  }
+})();
