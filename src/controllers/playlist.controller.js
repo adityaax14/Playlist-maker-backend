@@ -57,22 +57,49 @@ export const getAllPlaylist= asyncHandler(async(req,res)=>{
    return res.status(201).json(new ApiResponse(200,playlists,"playlists fetched successfully"));
 });
 
-export const getPlaylistById=asyncHandler(async(req,res)=>{
-  const {playlistId}=req.params;
+export const getPlaylistById = asyncHandler(async (req, res) => {
+  const { playlistId } = req.params;
+
   if (!mongoose.isValidObjectId(playlistId)) {
     throw new ApiError(400, "Invalid playlist ID");
   }
 
-  const playlist=await Playlist.findById(playlistId).populate("creator" ,"username").populate({path:"videos", options:{sort:{order:1}}});
-  if(!playlist){
+  const playlist = await Playlist.findById(playlistId)
+    .populate("creator", "username")
+    .populate({ path: "videos", options: { sort: { order: 1 } } });
+
+  if (!playlist) {
     throw new ApiError(404, "Playlist not found");
   }
-   playlist.views += 1;
-   const hours=(Date.now()-playlist.createdAt.getTime())/(1000*60*60);
-   playlist.trendingScore=playlist.views/(hours+2);
+
+  const userId = req.user?._id;
+
+  // Bug 1 fix: guard against viewedBy being undefined
+  if (!Array.isArray(playlist.viewedBy)) {
+    playlist.viewedBy = [];
+  }
+
+  const alreadyViewed = userId
+    ? playlist.viewedBy.some((id) => id.equals(userId))
+    : false;
+
+  // Bug 2 fix: increment for ALL visitors, track uniqueness only for logged-in users
+  if (!alreadyViewed) {
+    playlist.views += 1;
+    if (userId) {
+      playlist.viewedBy.push(userId);
+    }
+    await playlist.save();
+  }
+
+  const hours = (Date.now() - playlist.createdAt.getTime()) / (1000 * 60 * 60);
+  playlist.trendingScore = playlist.views / (hours + 2);
   await playlist.save();
-  return res.status(200).json( new ApiResponse(200,playlist,"playlist fetched succesfully"));
-})
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, playlist, "Playlist fetched successfully"));
+});
 
 export const updatePlaylist = asyncHandler(async (req, res) => {
   const { playlistId } = req.params;

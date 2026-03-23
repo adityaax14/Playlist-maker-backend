@@ -55,7 +55,15 @@ const playlistSchema=new mongoose.Schema(
   trendingScore:{
     type:Number,
     default:0
+  },
+
+  viewedBy: [
+  {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "User",
+    default: []
   }
+]
 
   },
   {timestamps:true}
