@@ -6,14 +6,17 @@ import rateLimit from "express-rate-limit";
 const app = express();
 
 /* ---------------- CORS ---------------- */
-app.use(cors({
-  origin: [
-    "http://localhost:5173",
-    "https://https://playlist-maker-frontend-new.vercel.app"
-  ],
-  credentials: true
-}));
 
+
+app.use(
+  cors({
+    origin: [
+      "http://localhost:5173",
+      "https://playlist-maker-frontend-new.vercel.app"
+    ],
+    credentials: true,
+  })
+);
 /* ---------------- Middlewares ---------------- */
 app.use(cookieParser());
 app.use(express.json({ limit: "16kb" }));
