@@ -84,10 +84,10 @@ export const loginUser = asyncHandler(async (req, res) => {
     .select("-password -refereshToken");
 
   const options = {
-    httpOnly: true,
-    secure: false,
-    sameSite: "lax"
-  };
+  httpOnly: true,
+  secure: true,
+  sameSite: "none"
+};
 
   return res
     .status(200)
@@ -105,8 +105,8 @@ export const logoutUser=asyncHandler(async(req,res)=>{
   });
    const options = {
      httpOnly: true,
-  secure: false, // MUST be false in localhost
-  sameSite: "lax"
+  secure: true,
+sameSite: "none"
   };
 
   return res
@@ -130,12 +130,11 @@ export const refereshAccessToken=asyncHandler(async(req,res)=>{
     throw new ApiError(401,"Referesh token i expired or used")
   }
 
-   const options={
-        httpOnly:true,
-        secure:false,
-        sameSite: "lax"
-
-      }
+   const options = {
+  httpOnly: true,
+  secure: true,
+  sameSite: "none"
+};
 
       const{accessToken,refereshToken}=await generateAccessAndRefereshTokens(user._id)
       return res.status(200).cookie("accessToken",accessToken,options).cookie("refereshToken",refereshToken,options)
