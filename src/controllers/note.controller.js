@@ -5,7 +5,7 @@ import { ApiResponse } from "../utils/ApiResponse.js";
 export const getNote=asyncHandler(async(req,res)=>{
     const {playlistId,videoId}= req.params;
     const note= await Note.findOne({
-      user:req.user_id,
+      user:req.user._id,
       playlist:playlistId,
       video:videoId
     });
@@ -16,7 +16,7 @@ export const saveNote= asyncHandler(async(req,res)=>{
    const { playlistId, videoId } = req.params;
   const { content } = req.body;
   const note= await Note.findOneAndUpdate({
-    user:req.user_id,
+    user:req.user._id,
     playlist:playlistId,
     video:videoId
   },
