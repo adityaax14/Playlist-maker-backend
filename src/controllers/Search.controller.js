@@ -135,7 +135,7 @@ function scorePlaylist(p, terms, phrase) {
    SEARCH PLAYLISTS
    ═══════════════════════════════════════════════════════ */
 export const searchPlaylists = asyncHandler(async (req, res) => {
-  const { q = "", page = 1, limit = 20, sort = "relevance" } = req.query;
+  const { q = "", page = 1,  sort = "relevance" } = req.query;
   const pageNum  = Math.max(1, Number(page));
   const limitNum = Math.min(50, Math.max(1, Number(limit)));
 
@@ -153,7 +153,7 @@ export const searchPlaylists = asyncHandler(async (req, res) => {
   // For large datasets, add a text-index pre-filter here
   const allPlaylists = await Playlist.find({ isPublic: true })
     .populate("creator", "username")
-    .populate({ path: "videos", select: "thumbnailUrl youtubeVideoId", options: { limit: 1 } })
+    .populate({ path: "videos", select: "thumbnailUrl youtubeVideoId" })
     .lean();
 
   // Score every playlist
@@ -169,9 +169,11 @@ export const searchPlaylists = asyncHandler(async (req, res) => {
 
   const total      = scored.length;
   const totalPages = Math.ceil(total / limitNum);
-  const results    = scored
-    .slice((pageNum - 1) * limitNum, pageNum * limitNum)
-    .map(({ _score, ...rest }) => rest);
+  // In searchPlaylists, replace the final results map:
+const results = paginated.map(({ _score, ...rest }) => ({
+  ...rest,
+  videos: rest.videos?.slice(0, 1) ?? []   // ✅ only send first video
+}));
 
   return res.json(new ApiResponse(200, {
     results,
