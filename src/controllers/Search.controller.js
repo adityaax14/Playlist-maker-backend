@@ -13,7 +13,6 @@ function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// Levenshtein distance — how many edits to turn a → b
 function levenshtein(a, b) {
   if (a === b) return 0;
   if (!a.length) return b.length;
@@ -32,14 +31,12 @@ function levenshtein(a, b) {
   return dp[a.length][b.length];
 }
 
-// Similarity 0–1 based on edit distance
 function similarity(a, b) {
   const dist = levenshtein(a, b);
   const maxLen = Math.max(a.length, b.length);
   return maxLen === 0 ? 1 : 1 - dist / maxLen;
 }
 
-// Character n-grams for a string (bigrams + trigrams)
 function getNgrams(str, n = 2) {
   const grams = new Set();
   for (let i = 0; i <= str.length - n; i++) {
@@ -48,7 +45,6 @@ function getNgrams(str, n = 2) {
   return grams;
 }
 
-// Jaccard similarity between two n-gram sets
 function ngramSimilarity(a, b, n = 2) {
   const ga = getNgrams(a, n);
   const gb = getNgrams(b, n);
@@ -59,16 +55,12 @@ function ngramSimilarity(a, b, n = 2) {
   return union === 0 ? 0 : intersection / union;
 }
 
-// Best fuzzy score between a query term and all words in a target string
 function bestFuzzyScore(queryTerm, targetStr) {
   const targetWords = targetStr.toLowerCase().split(/\W+/).filter(Boolean);
   let best = 0;
   for (const word of targetWords) {
-    // Levenshtein similarity
     const lev = similarity(queryTerm, word);
-    // Bigram similarity
-    const bi = ngramSimilarity(queryTerm, word, 2);
-    // Prefix bonus: "dsr" vs "dsa" both start with "ds"
+    const bi  = ngramSimilarity(queryTerm, word, 2);
     let prefixBonus = 0;
     const prefixLen = Math.min(queryTerm.length, word.length);
     let matchedPrefix = 0;
@@ -77,54 +69,41 @@ function bestFuzzyScore(queryTerm, targetStr) {
       else break;
     }
     prefixBonus = matchedPrefix / Math.max(queryTerm.length, word.length);
-
     const combined = lev * 0.5 + bi * 0.3 + prefixBonus * 0.2;
     if (combined > best) best = combined;
   }
   return best;
 }
 
-// Threshold: how similar must a term be to count as a match
 const FUZZY_THRESHOLD = 0.55;
 
-/* ─── Score a single playlist against query ──────────── */
 function scorePlaylist(p, terms, phrase) {
-  const titleL   = (p.title           || "").toLowerCase();
-  const descL    = (p.description     || "").toLowerCase();
+  const titleL   = (p.title             || "").toLowerCase();
+  const descL    = (p.description       || "").toLowerCase();
   const creatorL = (p.creator?.username || "").toLowerCase();
   let score = 0;
 
-  // ① Exact full-phrase match in title → massive boost
-  if (titleL === phrase)           score += 300;
+  if (titleL === phrase)              score += 300;
   else if (titleL.startsWith(phrase)) score += 200;
   else if (titleL.includes(phrase))   score += 100;
 
-  // ② Exact phrase in description
   if (descL.includes(phrase)) score += 40;
 
-  // ③ Per-term fuzzy scoring
   for (const term of terms) {
-    // — Title fuzzy
     const titleFuzz = bestFuzzyScore(term, titleL);
     if (titleFuzz >= FUZZY_THRESHOLD) {
-      // Scale: exact word match (1.0) → 60 pts; fuzzy hit → proportional
       score += titleFuzz * 60;
-
-      // Extra: exact word boundary match in title
       const exactWordRe = new RegExp(`\\b${escapeRegex(term)}\\b`, "i");
       if (exactWordRe.test(titleL)) score += 30;
     }
 
-    // — Description fuzzy
     const descFuzz = bestFuzzyScore(term, descL);
     if (descFuzz >= FUZZY_THRESHOLD) score += descFuzz * 20;
 
-    // — Creator fuzzy
     const creatorFuzz = bestFuzzyScore(term, creatorL);
     if (creatorFuzz >= FUZZY_THRESHOLD) score += creatorFuzz * 35;
   }
 
-  // ④ Quality signals (mild — don't let views/rating dominate relevance)
   score += (p.averageRating || 0) * 6;
   score += Math.log10((p.views || 0) + 1) * 4;
 
@@ -135,7 +114,8 @@ function scorePlaylist(p, terms, phrase) {
    SEARCH PLAYLISTS
    ═══════════════════════════════════════════════════════ */
 export const searchPlaylists = asyncHandler(async (req, res) => {
-  const { q = "", page = 1,  sort = "relevance" } = req.query;
+  // ✅ Fix 1: `limit` was missing from destructuring
+  const { q = "", page = 1, limit = 20, sort = "relevance" } = req.query;
   const pageNum  = Math.max(1, Number(page));
   const limitNum = Math.min(50, Math.max(1, Number(limit)));
 
@@ -149,35 +129,41 @@ export const searchPlaylists = asyncHandler(async (req, res) => {
   const phrase = q.trim().toLowerCase();
   const terms  = [...new Set(phrase.split(/\W+/).filter(Boolean))];
 
-  // Wide-net DB fetch: pull ALL public playlists with creator + first thumb
-  // For large datasets, add a text-index pre-filter here
   const allPlaylists = await Playlist.find({ isPublic: true })
     .populate("creator", "username")
-    .populate({ path: "videos", select: "thumbnailUrl youtubeVideoId" })
+    .populate({ path: "videos", select: "thumbnailUrl youtubeVideoId" })  // ✅ no options.limit
     .lean();
 
-  // Score every playlist
   const scored = allPlaylists
     .map(p => ({ ...p, _score: scorePlaylist(p, terms, phrase) }))
-    .filter(p => p._score >= 5); // minimum relevance gate
+    .filter(p => p._score >= 5);
 
-  // Sort
-  if (sort === "views")        scored.sort((a, b) => (b.views || 0) - (a.views || 0));
-  else if (sort === "rating")  scored.sort((a, b) => (b.averageRating || 0) - (a.averageRating || 0));
-  else if (sort === "newest")  scored.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  else                         scored.sort((a, b) => b._score - a._score);
+  if (sort === "views")       scored.sort((a, b) => (b.views || 0) - (a.views || 0));
+  else if (sort === "rating") scored.sort((a, b) => (b.averageRating || 0) - (a.averageRating || 0));
+  else if (sort === "newest") scored.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  else                        scored.sort((a, b) => b._score - a._score);
 
   const total      = scored.length;
   const totalPages = Math.ceil(total / limitNum);
-  // In searchPlaylists, replace the final results map:
-const results = paginated.map(({ _score, ...rest }) => ({
-  ...rest,
-  videos: rest.videos?.slice(0, 1) ?? []   // ✅ only send first video
-}));
+
+  // ✅ Fix 2: `paginated` was never defined
+  const paginated = scored.slice((pageNum - 1) * limitNum, pageNum * limitNum);
+
+  // ✅ Fix 3: slice videos to first only (thumbnail fix)
+  const results = paginated.map(({ _score, ...rest }) => ({
+    ...rest,
+    videos: rest.videos?.slice(0, 1) ?? []
+  }));
 
   return res.json(new ApiResponse(200, {
     results,
-    pagination: { total, page: pageNum, totalPages, hasNext: pageNum < totalPages, hasPrev: pageNum > 1 }
+    pagination: {
+      total,
+      page: pageNum,
+      totalPages,
+      hasNext:  pageNum < totalPages,
+      hasPrev:  pageNum > 1
+    }
   }, "Search results"));
 });
 
@@ -218,8 +204,8 @@ export const searchVideos = asyncHandler(async (req, res) => {
     .filter(v => v._score >= 5)
     .sort((a, b) => b._score - a._score);
 
-  const total    = scored.length;
-  const results  = scored
+  const total   = scored.length;
+  const results = scored
     .slice((pageNum - 1) * limitNum, pageNum * limitNum)
     .map(({ _score, ...rest }) => rest);
 
