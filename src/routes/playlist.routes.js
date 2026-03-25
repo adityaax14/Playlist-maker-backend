@@ -28,7 +28,7 @@ router.delete("/saved/:playlistId", verifyJWT, removeSavedPlaylist);
 router.get("/saved", verifyJWT, getSavedPlaylists);
 
 /* ---------- DYNAMIC ROUTES AFTER ---------- */
-router.get("/:playlistId", getPlaylistById);
+router.get("/:playlistId",verifyJWT, getPlaylistById);
 router.post("/:playlistId/reorder",verifyJWT,reorderPlaylistVideos);
 
 router.post("/:playlistId/videos", verifyJWT, addVideoToPlaylist);
