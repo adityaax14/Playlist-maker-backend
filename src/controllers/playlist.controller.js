@@ -248,6 +248,22 @@ if (search) {
 export const getTrendingPlaylists = asyncHandler(async (req, res) => {
   const playlists = await Playlist.aggregate([
     { $match: { isPublic: true } },
+
+    // count videos from array
+    {
+      $addFields: {
+        totalVideos: { $size: "$videos" }
+      }
+    },
+
+    // remove empty playlists
+    {
+      $match: {
+        totalVideos: { $gt: 0 }
+      }
+    },
+
+    // trending score
     {
       $addFields: {
         trendingScore: {
@@ -259,22 +275,28 @@ export const getTrendingPlaylists = asyncHandler(async (req, res) => {
         }
       }
     },
+
     { $sort: { trendingScore: -1 } },
-   
+    
+
+    // get first video id
     {
       $addFields: {
-        firstVideoId: { $arrayElemAt: ["$videos", 0] } // grab first ID
+        firstVideoId: { $arrayElemAt: ["$videos", 0] }
       }
     },
-    // Populate the first video
+
+    // populate first video
     {
       $lookup: {
-        from: "playlistvideos",       // ← your MongoDB collection name
+        from: "playlistvideos",
         localField: "firstVideoId",
         foreignField: "_id",
         as: "videos"
       }
     },
+
+    // populate creator
     {
       $lookup: {
         from: "users",
@@ -295,37 +317,36 @@ export const getTrendingPlaylists = asyncHandler(async (req, res) => {
   return res.json(new ApiResponse(200, playlists));
 });
 export const getTopRatedPlaylists = asyncHandler(async (req, res) => {
-
-  const playlists = await Playlist.find({ isPublic: true })
+  const playlists = await Playlist.find({
+    isPublic: true,
+    videos: { $exists: true, $not: { $size: 0 } }
+  })
     .sort({ averageRating: -1, ratingsCount: -1 })
     .limit(10)
-    .populate("creator", "username").populate({
-  path: "videos",
-  select: "thumbnailUrl youtubeVideoId",
-  
-});
+    .populate("creator", "username")
+    .populate({
+      path: "videos",
+      select: "thumbnailUrl youtubeVideoId"
+    });
 
-  return res.json(
-    new ApiResponse(200, playlists)
-  );
+  return res.json(new ApiResponse(200, playlists));
 });
 
 export const getNewestPlaylists = asyncHandler(async (req, res) => {
-
-  const playlists = await Playlist.find({ isPublic: true })
+  const playlists = await Playlist.find({
+    isPublic: true,
+    videos: { $exists: true, $not: { $size: 0 } }
+  })
     .sort({ createdAt: -1 })
     .limit(10)
-    .populate("creator", "username").populate({
-  path: "videos",
-  select: "thumbnailUrl youtubeVideoId",
- 
-});
+    .populate("creator", "username")
+    .populate({
+      path: "videos",
+      select: "thumbnailUrl youtubeVideoId"
+    });
 
-  return res.json(
-    new ApiResponse(200, playlists)
-  );
+  return res.json(new ApiResponse(200, playlists));
 });
-
 export const importYoutubePlaylist = asyncHandler(async (req, res) => {
   const { playlistId } = req.params;
   const { youtubePlaylistId } = req.body;
