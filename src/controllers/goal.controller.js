@@ -145,11 +145,11 @@ export const getGoalStatus = asyncHandler(async (req, res) => {
   const daysPassed    = Math.max(1, Math.ceil((today - goal.startDate) / (1000 * 60 * 60 * 24)));
   const requiredPerDay = totalSeconds / totalDays;
   const expectedByNow  = requiredPerDay * daysPassed;
-  const difference     = expectedByNow-watchedSeconds;
+  const difference     = watchedSeconds-expectedByNow;
 
   /* ── Status ── */
   let status;
-  const percentDiff = expectedByNow > 0 ? difference / expectedByNow : 0;
+  const percentDiff = expectedByNow > 0 ? difference/expectedByNow : 0;
   if      (percentDiff >=  0.1) status = "ahead";
   else if (percentDiff >= -0.1) status = "on_track";
   else                          status = "behind";
