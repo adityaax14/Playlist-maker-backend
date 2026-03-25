@@ -72,25 +72,22 @@ export const getPlaylistById = asyncHandler(async (req, res) => {
     throw new ApiError(404, "Playlist not found");
   }
 
+  
+
   const userId = req.user?._id;
 
-  // Bug 1 fix: guard against viewedBy being undefined
-  if (!Array.isArray(playlist.viewedBy)) {
-    playlist.viewedBy = [];
-  }
+if (!Array.isArray(playlist.viewedBy)) {
+  playlist.viewedBy = [];
+}
 
-  const alreadyViewed = userId
-    ? playlist.viewedBy.some((id) => id.equals(userId))
-    : false;
+const alreadyViewed =
+  userId && playlist.viewedBy.some((id) => id.equals(userId));
 
-  // Bug 2 fix: increment for ALL visitors, track uniqueness only for logged-in users
-  if (!alreadyViewed) {
-    playlist.views += 1;
-    if (userId) {
-      playlist.viewedBy.push(userId);
-    }
-    await playlist.save();
-  }
+if (userId && !alreadyViewed) {
+  playlist.views += 1;
+  playlist.viewedBy.push(userId);
+  await playlist.save();
+}
 
   const hours = (Date.now() - playlist.createdAt.getTime()) / (1000 * 60 * 60);
   playlist.trendingScore = playlist.views / (hours + 2);
@@ -193,7 +190,7 @@ export const explorePlaylists= asyncHandler(async(req,res)=>{
     limit=10
    }=req.query;
    page=Number(page);
-   limit=Number(limit);
+   
    const query= {isPublic:true};
    
    if(category){
