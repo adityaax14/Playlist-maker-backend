@@ -322,7 +322,7 @@ export const getTopRatedPlaylists = asyncHandler(async (req, res) => {
     videos: { $exists: true, $not: { $size: 0 } }
   })
     .sort({ averageRating: -1, ratingsCount: -1 })
-    .limit(10)
+    
     .populate("creator", "username")
     .populate({
       path: "videos",
@@ -338,7 +338,7 @@ export const getNewestPlaylists = asyncHandler(async (req, res) => {
     videos: { $exists: true, $not: { $size: 0 } }
   })
     .sort({ createdAt: -1 })
-    .limit(10)
+    
     .populate("creator", "username")
     .populate({
       path: "videos",
