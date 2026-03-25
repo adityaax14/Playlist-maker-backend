@@ -80,12 +80,28 @@ if (!Array.isArray(playlist.viewedBy)) {
   playlist.viewedBy = [];
 }
 
-const alreadyViewed =
-  userId && playlist.viewedBy.some((id) => id.equals(userId));
+let shouldIncrement = false;
 
-if (userId && !alreadyViewed) {
+if (userId) {
+  // logged in user
+  const alreadyViewed = playlist.viewedBy.some(id => id.equals(userId));
+  if (!alreadyViewed) {
+    playlist.viewedBy.push(userId);
+    shouldIncrement = true;
+  }
+} else {
+  // guest user (use IP)
+  const ip = req.ip;
+  if (!playlist.guestViews) playlist.guestViews = [];
+
+  if (!playlist.guestViews.includes(ip)) {
+    playlist.guestViews.push(ip);
+    shouldIncrement = true;
+  }
+}
+
+if (shouldIncrement) {
   playlist.views += 1;
-  playlist.viewedBy.push(userId);
   await playlist.save();
 }
 
