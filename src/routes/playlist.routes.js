@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
-import { createPlaylist,getAllPlaylist ,getPlaylistById, explorePlaylists, getTrendingPlaylists, getTopRatedPlaylists, getNewestPlaylists, getMyPlaylists,updatePlaylist,deletePlaylist, importYoutubePlaylist} from "../controllers/playlist.controller.js";
+import { createPlaylist,getAllPlaylist ,getPlaylistById, explorePlaylists, getTrendingPlaylists, getTopRatedPlaylists, getNewestPlaylists, getMyPlaylists,updatePlaylist,deletePlaylist, importYoutubePlaylist,reorderPlaylistVideos} from "../controllers/playlist.controller.js";
 import { deleteVideoFromPlaylist,addVideoToPlaylist,getVideoById} from "../controllers/video.controller.js";
 
 
@@ -29,6 +29,7 @@ router.get("/saved", verifyJWT, getSavedPlaylists);
 
 /* ---------- DYNAMIC ROUTES AFTER ---------- */
 router.get("/:playlistId", getPlaylistById);
+router.post("/:playlistId/reorder",verifyJWT,reorderPlaylistVideos);
 
 router.post("/:playlistId/videos", verifyJWT, addVideoToPlaylist);
 router.post("/:playlistId/import",verifyJWT,importYoutubePlaylist)
@@ -40,6 +41,7 @@ router.post(
   verifyJWT,
   saveNote
 );
+
 
 
 
