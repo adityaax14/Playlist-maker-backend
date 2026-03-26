@@ -118,37 +118,40 @@ sameSite: "none"
     .json(new ApiResponse(200, {}, "Logged out"));
 })
 
-export const refereshAccessToken=asyncHandler(async(req,res)=>{
-   const incomingRefereshToken=req.cookies.refereshToken || req.body.refereshToken
-   if(!incomingRefereshToken){
-    throw new ApiError(401,"unautorized request");
-   }
-  const decodedToken=jwt.verify(incomingRefereshToken,process.env.REFERESH_TOKEN_SECRET)
-  const user=await User.findById(decodedToken?._id)
-  if(!user){
-     throw new ApiError(401, "Invalid refresh token");
-  }
-  if(incomingRefereshToken!==user?.refereshToken){
-    throw new ApiError(401,"Referesh token i expired or used")
+export const refereshAccessToken = asyncHandler(async (req, res) => {
+  const incomingRefereshToken = req.cookies.refereshToken || req.body.refereshToken;
+
+  if (!incomingRefereshToken) {
+    throw new ApiError(401, "Unauthorized request");
   }
 
-   const options = {
-  httpOnly: true,
-  secure: true,
-  sameSite: "none"
-};
+  // ✅ wrap in try-catch — jwt.verify throws if token expired/invalid
+  let decodedToken;
+  try {
+    decodedToken = jwt.verify(incomingRefereshToken, process.env.REFERESH_TOKEN_SECRET);
+  } catch (err) {
+    throw new ApiError(401, "Refresh token expired or invalid");
+  }
 
-      const{accessToken,refereshToken}=await generateAccessAndRefereshTokens(user._id)
-      return res.status(200).cookie("accessToken",accessToken,options).cookie("refereshToken",refereshToken,options)
-      .json( new ApiResponse(
-        200,
-        {accessToken,refereshToken}
-      )
+  const user = await User.findById(decodedToken?._id);
+  if (!user) {
+    throw new ApiError(401, "Invalid refresh token");
+  }
 
-      )
- 
+  if (incomingRefereshToken !== user?.refereshToken) {
+    throw new ApiError(401, "Refresh token already used or expired");
+  }
 
-})
+  const options = { httpOnly: true, secure: true, sameSite: "none" };
+
+  const { accessToken, refereshToken } = await generateAccessAndRefereshTokens(user._id);
+
+  return res
+    .status(200)
+    .cookie("accessToken", accessToken, options)
+    .cookie("refereshToken", refereshToken, options)
+    .json(new ApiResponse(200, { accessToken, refereshToken }));
+});
 export const getCurrentUser= asyncHandler(async(req,res)=>{
     return res.status(200).json(new ApiResponse(200,req.user,"current user fetched sucessfully"))
   })
