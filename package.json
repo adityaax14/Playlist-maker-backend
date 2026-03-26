@@ -2,13 +2,12 @@
   "type": "module",
   "name": "backend-project-1",
   "version": "1.0.0",
-
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js"
   },
-
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "axios": "^1.13.5",
     "bcrypt": "^6.0.0",
     "cloudinary": "^2.9.0",
@@ -23,7 +22,6 @@
     "multer": "^2.0.2",
     "nodemailer": "^8.0.1"
   },
-
   "devDependencies": {
     "nodemon": "^3.1.11"
   }
