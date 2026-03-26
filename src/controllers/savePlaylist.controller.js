@@ -36,30 +36,21 @@ export const removeSavedPlaylist = asyncHandler(async(req,res)=>{
   )
 });
 
-export const getSavedPlaylists = asyncHandler(async (req,res)=>{
+export const getSavedPlaylists = asyncHandler(async (req, res) => {
   const userId = req.user._id;
 
-  const saved = await SavedPlaylist.find({
-    user:userId
-  })
-  .populate({
-    path:"playlist",
-    populate:[
-      {
-        path:"creator",
-        select:"username"
-      },
-      {
-        path:"videos",
-        select:"thumbnailUrl youtubeVideoId duration"
-      }
-    ]
-  });
+  const saved = await SavedPlaylist.find({ user: userId })
+    .populate({
+      path: "playlist",
+      populate: [
+        { path: "creator", select: "username" },
+        { path: "videos",  select: "thumbnailUrl youtubeVideoId duration" }
+      ]
+    });
 
-  res.json(
-    new ApiResponse(
-      200,
-      saved.map(s=>s.playlist)
-    )
-  );
+  const validPlaylists = saved
+    .map(s => s.playlist)
+    .filter(Boolean); // ✅ removes nulls (deleted playlists still in saved list)
+
+  res.json(new ApiResponse(200, validPlaylists));
 });
