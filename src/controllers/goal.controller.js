@@ -160,7 +160,8 @@ export const getGoalStatus = asyncHandler(async (req, res) => {
   const todayDiffSeconds   = todayWatchSeconds - todayTargetSeconds;
 
   /* ── Metrics ── */
-  const yourPaceMinutes    = Math.round((watchedSeconds / daysPassed) / 60);
+ const totalWatchedAllDays = allRecords.reduce((sum, r) => sum + r.secondsWatched, 0);
+const yourPaceMinutes = Math.round((totalWatchedAllDays / daysPassed) / 60);
   const todayActualMinutes = Math.round(todayWatchSeconds / 60);
   const todayTargetMinutes = Math.ceil(todayTargetSeconds / 60);
   const todayDiffMinutes   = Math.round(todayDiffSeconds / 60);
